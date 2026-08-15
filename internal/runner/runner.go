@@ -118,9 +118,13 @@ func (r *Runner) Run(ctx context.Context, jobs []Job) (Summary, error) {
 	if len(jobs) == 0 {
 		return summary, nil
 	}
-	// Jobs are dispatched on their own context so that a caller which returns
-	// early does not tear down a batch that is already under way.
-	runCtx := context.Background()
+	if err := ctx.Err(); err != nil {
+		summary.Aborted = true
+		summary.Skipped = summary.Total
+		return summary, err
+	}
+
+	runCtx := ctx
 
 	workers := r.cfg.Workers
 	if workers > len(jobs) {
@@ -169,6 +173,10 @@ func (r *Runner) Run(ctx context.Context, jobs []Job) (Summary, error) {
 		return summary.Results[i].JobID < summary.Results[j].JobID
 	})
 
+	if err := ctx.Err(); err != nil {
+		summary.Aborted = true
+		return summary, err
+	}
 	return summary, nil
 }
 
